@@ -16,3 +16,21 @@ String formatCents(int cents) {
   }
   return '$sign\$$grouped.$centavos';
 }
+
+/// Up to 7 digits, then optionally a point and up to 2 decimals. The digit
+/// limit also keeps the result far from overflowing an int.
+final _pesos = RegExp(r'^(\d{1,7})(?:\.(\d{0,2}))?$');
+
+/// Reads what the user typed: "120.50" -> 12050, "120.5" -> 12050, "120" -> 12000.
+///
+/// Splits the text at the point and builds the integer; it never goes through
+/// double, where 0.1 + 0.2 is not 0.3. Returns null if [text] is not an amount.
+/// Commas are rejected instead of guessed: "1,50" could mean $1.50 or $150.
+/// It does not check limits: "0" gives 0, and the caller decides.
+int? parsePesosToCents(String text) {
+  final match = _pesos.firstMatch(text.trim());
+  if (match == null) return null;
+  final pesos = int.parse(match.group(1)!);
+  final centavos = int.parse((match.group(2) ?? '').padRight(2, '0'));
+  return pesos * 100 + centavos;
+}

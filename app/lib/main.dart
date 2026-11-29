@@ -7,6 +7,7 @@ import 'core/routes.dart';
 import 'core/theme.dart';
 import 'core/token_storage.dart';
 import 'providers/auth_provider.dart';
+import 'providers/charge_provider.dart';
 import 'providers/payment_provider.dart';
 import 'providers/wallet_provider.dart';
 import 'screens/confirm_payment_screen.dart';
@@ -29,13 +30,15 @@ void main() {
   final tokenStorage = TokenStorage();
   final api = ApiClient(baseUrl: apiBaseUrl, readToken: tokenStorage.read);
   final wallet = WalletProvider(api: api);
+  final charge = ChargeProvider(api: api);
   final payment = PaymentProvider(api: api);
   final auth = AuthProvider(
     api: api,
     tokenStorage: tokenStorage,
-    // The next user must not see this balance or a half-finished payment.
+    // The next user must not see this balance, charge or half-finished payment.
     onSignedOut: () {
       wallet.clear();
+      charge.clear();
       payment.clear();
     },
   );
@@ -48,6 +51,7 @@ void main() {
       providers: [
         ChangeNotifierProvider.value(value: auth),
         ChangeNotifierProvider.value(value: wallet),
+        ChangeNotifierProvider.value(value: charge),
         ChangeNotifierProvider.value(value: payment),
       ],
       child: const NoSignalApp(),
