@@ -114,6 +114,37 @@ void main() {
     );
   });
 
+  test('topUp sends the amount and the Idempotency-Key header', () async {
+    final adapter = FakeAdapter(
+      (_) => jsonBody(201, {
+        'transaction': {
+          'id': 'c3f9a2b1-2222-4a9d-b3e5-1f7a9c0d2e46',
+          'type': 'top_up',
+          'direction': 'in',
+          'amount_cents': 50000,
+          'counterparty_name': null,
+          'description': null,
+          'created_at': '2026-11-13T20:30:00Z',
+        },
+        'balance_cents': 213000,
+      }),
+    );
+
+    final result = await clientWith(
+      adapter,
+      token: 't',
+    ).topUp(amountCents: 50000, idempotencyKey: 'key-1');
+
+    final request = adapter.requests.single;
+    expect(request.method, 'POST');
+    expect(request.uri.toString(), 'http://api.test/api/v1/wallet/top-ups');
+    expect(request.data, {'amount_cents': 50000});
+    expect(request.headers['Idempotency-Key'], 'key-1');
+    expect(result.balanceCents, 213000);
+    expect(result.transaction.type, 'top_up');
+    expect(result.transaction.amountCents, 50000);
+  });
+
   test('converts the API error format into an ApiException', () async {
     final adapter = FakeAdapter(
       (_) => jsonBody(401, {

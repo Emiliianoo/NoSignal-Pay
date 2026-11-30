@@ -19,6 +19,14 @@ String errorMessage(String code) {
     'cannot_pay_own_request' => 'No puedes pagar tu propio cobro.',
     'insufficient_funds' =>
       'No te alcanza el saldo. Recarga e inténtalo de nuevo.',
+    // Topping up
+    'top_up_limit_exceeded' =>
+      'Llegaste al máximo de recargas: \$10,000.00 cada 24 horas. '
+          'Inténtalo más tarde.',
+    'top_up_amount_not_allowed' =>
+      'Solo puedes recargar \$100.00, \$500.00 o \$1,000.00.',
+    'idempotency_key_reused' =>
+      'No pudimos completar la operación. Inténtalo de nuevo.',
     ApiException.networkError => 'No pudimos conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.',
     ApiException.timeout => 'El servidor tardó demasiado. Inténtalo de nuevo.',
     _ => 'Algo salió mal. Inténtalo de nuevo.',
