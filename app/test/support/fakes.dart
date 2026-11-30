@@ -37,6 +37,9 @@ class FakeApiClient extends ApiClient {
   String? createdDescription;
   int createCalls = 0;
 
+  /// When set, getWallet waits for it.
+  Completer<void>? walletGate;
+
   /// When set, getPaymentRequest waits for it (a slow poll).
   Completer<void>? pollGate;
   int loginCalls = 0;
@@ -77,7 +80,11 @@ class FakeApiClient extends ApiClient {
   }
 
   @override
-  Future<Wallet> getWallet() async => _resultOrThrow(walletResult);
+  Future<Wallet> getWallet() async {
+    final result = walletResult; // decided when asked, even if it arrives late
+    await walletGate?.future;
+    return _resultOrThrow(result);
+  }
 
   @override
   Future<PaymentRequest> createPaymentRequest({

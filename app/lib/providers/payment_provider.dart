@@ -50,6 +50,10 @@ class PaymentProvider extends ChangeNotifier {
   String? _errorCode;
   String? _idempotencyKey;
 
+  /// Changes on every [loadFromQr] and [clear]. A response that belongs to an older
+  /// number arrived too late (the user already left) and is ignored.
+  int _generation = 0;
+
   PaymentStatus get status => _status;
 
   /// The charge being paid (amount, payee name, description).
@@ -73,6 +77,7 @@ class PaymentProvider extends ChangeNotifier {
   /// Returns true when the charge can be paid.
   Future<bool> loadFromQr(String rawText) async {
     if (_status == PaymentStatus.loadingPreview) return false;
+    final generation = ++_generation;
 
     final id = parsePaymentRequestQr(rawText);
     if (id == null) {
@@ -87,6 +92,7 @@ class PaymentProvider extends ChangeNotifier {
 
     try {
       final request = await _api.getPaymentRequest(id);
+      if (generation != _generation) return false;
       // Check the status before showing the confirm screen; the server checks
       // again when paying, so this only saves the user a useless step.
       if (request.status == PaymentRequest.paid) {
@@ -103,6 +109,7 @@ class PaymentProvider extends ChangeNotifier {
       notifyListeners();
       return true;
     } on ApiException catch (error) {
+      if (generation != _generation) return false;
       _fail(error.code);
       return false;
     }
@@ -116,19 +123,23 @@ class PaymentProvider extends ChangeNotifier {
       return false;
     }
 
+    final generation = _generation;
     _status = PaymentStatus.paying;
     _errorCode = null;
     notifyListeners();
 
     try {
-      _result = await _api.pay(
+      final result = await _api.pay(
         paymentRequestId: request.id,
         idempotencyKey: key,
       );
+      if (generation != _generation) return false;
+      _result = result;
       _status = PaymentStatus.success;
       notifyListeners();
       return true;
     } on ApiException catch (error) {
+      if (generation != _generation) return false;
       _fail(error.code); // the key is kept on purpose
       return false;
     }
@@ -136,6 +147,7 @@ class PaymentProvider extends ChangeNotifier {
 
   /// Leaves the flow: forgets the charge, the result and the key.
   void clear() {
+    _generation++;
     _status = PaymentStatus.idle;
     _request = null;
     _result = null;
