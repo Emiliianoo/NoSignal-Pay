@@ -87,4 +87,69 @@ void main() {
     );
     expect(wallet.balanceCents, isNull);
   });
+
+  group('top-up sheet', () {
+    testWidgets('tops up the chosen amount and updates the balance', (
+      tester,
+    ) async {
+      await pumpHome(tester, walletWith(163000));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Recargar'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('¿Cuánto quieres recargar?'), findsOneWidget);
+      expect(find.text(r'Recargar $500.00'), findsOneWidget); // preselected
+
+      await tester.tap(find.text(r'$1,000.00'));
+      await tester.pump();
+      expect(find.text(r'Recargar $1,000.00'), findsOneWidget);
+
+      api.topUpResults.add(
+        toppedUpWith(amountCents: 100000, balanceCents: 263000),
+      );
+      await tester.tap(find.text(r'Recargar $1,000.00'));
+      await tester.pumpAndSettle();
+
+      expect(api.topUpAmounts, [100000]);
+      expect(find.text('¿Cuánto quieres recargar?'), findsNothing);
+      expect(find.text(r'$2,630.00'), findsOneWidget);
+    });
+
+    testWidgets('shows the limit error and stays open', (tester) async {
+      await pumpHome(tester, walletWith(163000));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Recargar'));
+      await tester.pumpAndSettle();
+
+      api.topUpResults.add(apiError(422, 'top_up_limit_exceeded'));
+      await tester.tap(find.text(r'Recargar $500.00'));
+      await tester.pumpAndSettle();
+
+      expect(find.text(errorMessage('top_up_limit_exceeded')), findsOneWidget);
+      expect(find.text('¿Cuánto quieres recargar?'), findsOneWidget);
+      expect(find.text(r'$1,630.00'), findsOneWidget);
+    });
+
+    testWidgets('a retry after no answer sends the same key', (tester) async {
+      await pumpHome(tester, walletWith(163000));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Recargar'));
+      await tester.pumpAndSettle();
+
+      api.topUpResults
+        ..add(apiError(null, 'network_error'))
+        ..add(toppedUpWith());
+      await tester.tap(find.text(r'Recargar $500.00'));
+      await tester.pumpAndSettle();
+      expect(find.text(errorMessage('network_error')), findsOneWidget);
+
+      await tester.tap(find.text(r'Recargar $500.00'));
+      await tester.pumpAndSettle();
+
+      expect(api.topUpKeys, hasLength(2));
+      expect(api.topUpKeys[0], api.topUpKeys[1]);
+      expect(find.text(r'$2,130.00'), findsOneWidget);
+    });
+  });
 }

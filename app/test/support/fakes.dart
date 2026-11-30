@@ -37,6 +37,14 @@ class FakeApiClient extends ApiClient {
   String? createdDescription;
   int createCalls = 0;
 
+  /// Each call to topUp() takes the next item: a MoneyOperation or an ApiException.
+  final List<Object> topUpResults = [];
+  final List<String> topUpKeys = []; // idempotency keys sent to topUp()
+  final List<int> topUpAmounts = []; // amounts sent to topUp()
+
+  /// When set, topUp waits for it.
+  Completer<void>? topUpGate;
+
   /// When set, getWallet waits for it.
   Completer<void>? walletGate;
 
@@ -83,6 +91,18 @@ class FakeApiClient extends ApiClient {
   Future<Wallet> getWallet() async {
     final result = walletResult; // decided when asked, even if it arrives late
     await walletGate?.future;
+    return _resultOrThrow(result);
+  }
+
+  @override
+  Future<MoneyOperation> topUp({
+    required int amountCents,
+    required String idempotencyKey,
+  }) async {
+    topUpAmounts.add(amountCents);
+    topUpKeys.add(idempotencyKey);
+    final result = topUpResults.removeAt(0);
+    await topUpGate?.future;
     return _resultOrThrow(result);
   }
 
@@ -144,6 +164,22 @@ PaymentRequest chargeWith({
   expiresAt: DateTime.utc(2026, 11, 13, 20, 37),
   createdAt: DateTime.utc(2026, 11, 13, 20, 27),
   qrPayload: qrText,
+);
+
+MoneyOperation toppedUpWith({
+  int amountCents = 50000,
+  int balanceCents = 213000,
+}) => MoneyOperation(
+  transaction: TransactionItem(
+    id: 'c3f9a2b1-2222-4a9d-b3e5-1f7a9c0d2e46',
+    type: 'top_up',
+    direction: 'in',
+    amountCents: amountCents,
+    counterpartyName: null,
+    description: null,
+    createdAt: DateTime.utc(2026, 11, 13, 20, 30),
+  ),
+  balanceCents: balanceCents,
 );
 
 MoneyOperation paidWith({int amountCents = 8550, int balanceCents = 154450}) =>

@@ -8,6 +8,7 @@ import '../core/theme.dart';
 import '../providers/auth_provider.dart';
 import '../providers/wallet_provider.dart';
 import '../widgets/app_icon.dart';
+import '../widgets/top_up_sheet.dart';
 
 /// Greeting, balance card with Cobrar / Pagar / Recargar, and recent
 /// movements. Follows Home.dc.html.
@@ -27,13 +28,6 @@ class _HomeScreenState extends State<HomeScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) context.read<WalletProvider>().load();
     });
-  }
-
-  // Temporary until the top-up sheet exists.
-  void _comingSoon() {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text('Disponible pronto')));
   }
 
   @override
@@ -90,7 +84,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 onCharge: () =>
                     Navigator.pushNamed(context, Routes.chargeAmount),
                 onPay: () => Navigator.pushNamed(context, Routes.payScan),
-                onTopUp: _comingSoon,
+                onTopUp: () => TopUpSheet.show(context),
               ),
               const SizedBox(height: 32),
               Text('Últimos movimientos', style: text.titleMedium),

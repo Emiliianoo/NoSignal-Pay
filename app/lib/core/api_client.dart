@@ -74,6 +74,22 @@ class ApiClient {
     return _send(() => _dio.get('/wallet'), Wallet.fromJson);
   }
 
+  /// Adds test money: 10000, 50000 or 100000 cents. Like [pay], the caller
+  /// keeps [idempotencyKey] and sends the same one on every retry.
+  Future<MoneyOperation> topUp({
+    required int amountCents,
+    required String idempotencyKey,
+  }) {
+    return _send(
+      () => _dio.post(
+        '/wallet/top-ups',
+        data: {'amount_cents': amountCents},
+        options: Options(headers: {'Idempotency-Key': idempotencyKey}),
+      ),
+      MoneyOperation.fromJson,
+    );
+  }
+
   // ---------- payment requests and payments ----------
 
   Future<PaymentRequest> createPaymentRequest({

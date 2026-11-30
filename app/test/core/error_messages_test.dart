@@ -23,6 +23,9 @@ void main() {
       'payment_request_expired',
       'cannot_pay_own_request',
       'insufficient_funds',
+      'top_up_limit_exceeded',
+      'top_up_amount_not_allowed',
+      'idempotency_key_reused',
     ]) {
       expect(errorMessage(code), isNot(fallback), reason: code);
     }
