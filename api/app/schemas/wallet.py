@@ -28,3 +28,8 @@ class TransactionOut(ResponseModel):
 class MoneyOperationResponse(ResponseModel):
     transaction: TransactionOut
     balance_cents: int
+
+
+class TransactionPage(ResponseModel):
+    items: list[TransactionOut]
+    next_cursor: str | None  # pass it back as ?cursor= for the next page; None on the last one
