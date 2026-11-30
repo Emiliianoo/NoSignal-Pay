@@ -139,15 +139,16 @@ class ApiClient {
     handler.next(options);
   }
 
-  void _detectUnauthorized(
+  Future<void> _detectUnauthorized(
     DioException error,
     ErrorInterceptorHandler handler,
-  ) {
+  ) async {
     // Only requests that carried a token: a wrong password on login is also a
     // 401, but it must not sign anybody out.
-    final sentToken = error.requestOptions.headers.containsKey('Authorization');
-    if (error.response?.statusCode == 401 && sentToken) {
-      onUnauthorized?.call();
+    final sent = error.requestOptions.headers['Authorization'];
+    if (error.response?.statusCode == 401 && sent != null) {
+      // A late 401 of a previous session must not end the current one.
+      if (sent == 'Bearer ${await _readToken()}') onUnauthorized?.call();
     }
     handler.next(error);
   }

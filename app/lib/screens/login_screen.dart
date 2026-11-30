@@ -103,8 +103,10 @@ class _LoginScreenState extends State<LoginScreen> {
                       const Spacer(), // pushes the link to the bottom
                       const SizedBox(height: 24),
                       Center(
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
+                        child: Wrap(
+                          // Two lines if large text does not fit in one.
+                          alignment: WrapAlignment.center,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             Text(
                               '¿Es tu primera vez?',

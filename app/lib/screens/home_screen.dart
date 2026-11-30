@@ -29,12 +29,6 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  Future<void> _logout() async {
-    await context.read<AuthProvider>().logout();
-    if (!mounted) return;
-    Navigator.pushNamedAndRemoveUntil(context, Routes.login, (_) => false);
-  }
-
   // Temporary until the top-up sheet exists.
   void _comingSoon() {
     ScaffoldMessenger.of(context)
@@ -76,7 +70,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     offset: const Offset(10, 0), // margin-right: -10px
                     child: IconButton(
                       tooltip: 'Cerrar sesión',
-                      onPressed: _logout,
+                      // SessionGuard opens login.
+                      onPressed: () => context.read<AuthProvider>().logout(),
                       iconSize: 24,
                       constraints: const BoxConstraints.tightFor(
                         width: 44,

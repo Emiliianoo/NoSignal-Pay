@@ -198,6 +198,26 @@ void main() {
     expect(calls, 1);
   });
 
+  test('a late 401 of an old token does not call onUnauthorized', () async {
+    var calls = 0;
+    var token = 'old-token';
+    final adapter = FakeAdapter((_) {
+      token = 'new-token'; // signed in again while the request was on its way
+      return jsonBody(401, {
+        'error': {'code': 'token_expired', 'message': '', 'details': null},
+      });
+    });
+    final client = ApiClient(
+      baseUrl: 'http://api.test',
+      readToken: () async => token,
+      dio: Dio()..httpClientAdapter = adapter,
+    )..onUnauthorized = () => calls++;
+
+    await expectLater(client.getMe(), throwsA(isA<ApiException>()));
+
+    expect(calls, 0);
+  });
+
   test('a 401 on login (no token) does not call onUnauthorized', () async {
     var calls = 0;
     final adapter = FakeAdapter(

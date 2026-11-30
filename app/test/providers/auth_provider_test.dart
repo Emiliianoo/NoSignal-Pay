@@ -149,4 +149,58 @@ void main() {
 
     expect(notifications, greaterThan(0));
   });
+
+  group('expired session', () {
+    test('signs out with a message and deletes the token', () async {
+      start(savedToken: 'token-123');
+      api.meResult = ana;
+      await auth.restoreSession();
+
+      api.onUnauthorized!();
+      await pumpEventQueue();
+
+      expect(auth.status, AuthStatus.signedOut);
+      expect(auth.errorCode, 'token_expired');
+      expect(await storage.read(), isNull);
+    });
+
+    test('several 401 at once end the session only once', () async {
+      start(savedToken: 'token-123');
+      var ended = 0;
+      auth = AuthProvider(
+        api: api,
+        tokenStorage: storage,
+        onSignedOut: () => ended++,
+      );
+      api.meResult = ana;
+      await auth.restoreSession();
+
+      api.onUnauthorized!();
+      api.onUnauthorized!();
+      await pumpEventQueue();
+      api.onUnauthorized!();
+      await pumpEventQueue();
+
+      expect(ended, 1);
+    });
+
+    test('an expired saved token explains why login is shown', () async {
+      start(savedToken: 'old-token');
+      api.meResult = apiError(401, 'token_expired');
+
+      await auth.restoreSession();
+
+      expect(auth.errorCode, 'token_expired');
+    });
+
+    test('logout shows no message', () async {
+      start(savedToken: 'token-123');
+      api.meResult = ana;
+      await auth.restoreSession();
+
+      await auth.logout();
+
+      expect(auth.errorCode, isNull);
+    });
+  });
 }

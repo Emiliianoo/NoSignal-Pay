@@ -19,6 +19,7 @@ import 'screens/payment_result_screen.dart';
 import 'screens/register_screen.dart';
 import 'screens/scan_screen.dart';
 import 'screens/splash_screen.dart';
+import 'widgets/session_guard.dart';
 
 /// Set with `flutter run --dart-define=API_BASE_URL=<url>`.
 /// The default works on the iPhone simulator. Use `http://10.0.2.2:8000` on
@@ -56,10 +57,15 @@ void main() {
         ChangeNotifierProvider.value(value: charge),
         ChangeNotifierProvider.value(value: payment),
       ],
-      child: const NoSignalApp(),
+      child: SessionGuard(
+        navigatorKey: _navigatorKey,
+        child: const NoSignalApp(),
+      ),
     ),
   );
 }
+
+final _navigatorKey = GlobalKey<NavigatorState>();
 
 class NoSignalApp extends StatelessWidget {
   const NoSignalApp({super.key});
@@ -67,6 +73,7 @@ class NoSignalApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: _navigatorKey,
       title: 'NoSignal',
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),

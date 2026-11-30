@@ -8,7 +8,6 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../core/error_messages.dart';
 import '../core/money.dart';
-import '../core/routes.dart';
 import '../core/theme.dart';
 import '../models/payment_request.dart';
 import '../providers/charge_provider.dart';
@@ -34,7 +33,6 @@ class _ChargeQrScreenState extends State<ChargeQrScreen> {
   /// Kept here because the provider forgets the charge when it creates another
   /// one or when this screen is closing, and it still has to be drawn.
   PaymentRequest? _request;
-  bool _isLeaving = false;
 
   @override
   void initState() {
@@ -60,15 +58,10 @@ class _ChargeQrScreenState extends State<ChargeQrScreen> {
 
     if (status == ChargeStatus.paid) {
       context.read<WalletProvider>().load(); // the money just arrived
-    } else if (status == ChargeStatus.idle && !_isLeaving) {
-      // Cleared from outside: the session ended. Don't leave a QR on screen
-      // that nobody is checking any more.
-      Navigator.pushNamedAndRemoveUntil(context, Routes.login, (_) => false);
     }
   }
 
   void _onPopped() {
-    _isLeaving = true;
     final wallet = context.read<WalletProvider>();
     _charge.clear();
     // The payment may have arrived between the last check and now.
