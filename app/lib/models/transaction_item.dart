@@ -39,6 +39,26 @@ class TransactionItem {
   bool get isIncoming => direction == 'in';
 }
 
+/// What GET /transactions returns: one page of movements, newest first.
+class TransactionPage {
+  const TransactionPage({required this.items, required this.nextCursor});
+
+  factory TransactionPage.fromJson(Map<String, dynamic> json) {
+    return TransactionPage(
+      items: [
+        for (final item in json['items'] as List<dynamic>)
+          TransactionItem.fromJson(item as Map<String, dynamic>),
+      ],
+      nextCursor: json['next_cursor'] as String?,
+    );
+  }
+
+  final List<TransactionItem> items;
+
+  /// Send it back to get the next page; null on the last page.
+  final String? nextCursor;
+}
+
 /// What POST /payments and POST /wallet/top-ups return.
 class MoneyOperation {
   const MoneyOperation({required this.transaction, required this.balanceCents});

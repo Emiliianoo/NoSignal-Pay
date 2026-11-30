@@ -145,6 +145,49 @@ void main() {
     expect(result.transaction.amountCents, 50000);
   });
 
+  test('getTransactions sends limit and cursor and parses the page', () async {
+    final adapter = FakeAdapter(
+      (_) => jsonBody(200, {
+        'items': [
+          {
+            'id': 'b7e2c1d0-1111-4a9d-b3e5-1f7a9c0d2e46',
+            'type': 'payment',
+            'direction': 'in',
+            'amount_cents': 25000,
+            'counterparty_name': 'Carla Ruiz',
+            'description': 'Boletos del cine',
+            'created_at': '2026-11-13T00:42:00Z',
+          },
+        ],
+        'next_cursor': '41',
+      }),
+    );
+
+    final page = await clientWith(
+      adapter,
+      token: 't',
+    ).getTransactions(limit: 20, cursor: '57');
+
+    final request = adapter.requests.single;
+    expect(request.uri.path, '/api/v1/transactions');
+    expect(request.uri.queryParameters, {'limit': '20', 'cursor': '57'});
+    expect(page.nextCursor, '41');
+    expect(page.items.single.counterpartyName, 'Carla Ruiz');
+    expect(page.items.single.isIncoming, isTrue);
+  });
+
+  test('getTransactions leaves out the cursor on the first page', () async {
+    final adapter = FakeAdapter(
+      (_) => jsonBody(200, {'items': [], 'next_cursor': null}),
+    );
+
+    final page = await clientWith(adapter, token: 't').getTransactions();
+
+    expect(adapter.requests.single.uri.queryParameters, {'limit': '20'});
+    expect(page.items, isEmpty);
+    expect(page.nextCursor, isNull);
+  });
+
   test('converts the API error format into an ApiException', () async {
     final adapter = FakeAdapter(
       (_) => jsonBody(401, {

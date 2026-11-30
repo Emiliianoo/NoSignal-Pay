@@ -45,6 +45,14 @@ class FakeApiClient extends ApiClient {
   /// When set, topUp waits for it.
   Completer<void>? topUpGate;
 
+  /// What getTransactions answers for each cursor (null = first page): a
+  /// TransactionPage or an ApiException. A missing cursor gets an empty page.
+  final Map<String?, Object> transactionPages = {};
+  final List<String?> transactionCursors = []; // cursors asked, in order
+
+  /// When set, getTransactions waits for it.
+  Completer<void>? transactionsGate;
+
   /// When set, getWallet waits for it.
   Completer<void>? walletGate;
 
@@ -107,6 +115,19 @@ class FakeApiClient extends ApiClient {
   }
 
   @override
+  Future<TransactionPage> getTransactions({
+    int limit = 20,
+    String? cursor,
+  }) async {
+    transactionCursors.add(cursor);
+    final result =
+        transactionPages[cursor] ??
+        const TransactionPage(items: [], nextCursor: null);
+    await transactionsGate?.future;
+    return _resultOrThrow(result);
+  }
+
+  @override
   Future<PaymentRequest> createPaymentRequest({
     required int amountCents,
     String? description,
@@ -165,6 +186,28 @@ PaymentRequest chargeWith({
   createdAt: DateTime.utc(2026, 11, 13, 20, 27),
   qrPayload: qrText,
 );
+
+/// A movement for history tests. [id] also makes rows easy to tell apart.
+TransactionItem movement(
+  String id, {
+  String type = 'payment',
+  String direction = 'out',
+  int amountCents = 12000,
+  String? counterpartyName = 'Luis Méndez',
+  String? description,
+  DateTime? createdAt,
+}) => TransactionItem(
+  id: id,
+  type: type,
+  direction: direction,
+  amountCents: amountCents,
+  counterpartyName: type == 'top_up' ? null : counterpartyName,
+  description: description,
+  createdAt: createdAt ?? DateTime.now(),
+);
+
+TransactionPage pageOf(List<TransactionItem> items, {String? nextCursor}) =>
+    TransactionPage(items: items, nextCursor: nextCursor);
 
 MoneyOperation toppedUpWith({
   int amountCents = 50000,

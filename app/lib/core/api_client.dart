@@ -90,6 +90,20 @@ class ApiClient {
     );
   }
 
+  // ---------- history ----------
+
+  /// One page of movements, newest first. Pass the previous page's
+  /// [TransactionPage.nextCursor] as [cursor] to get the next one.
+  Future<TransactionPage> getTransactions({int limit = 20, String? cursor}) {
+    return _send(
+      () => _dio.get(
+        '/transactions',
+        queryParameters: {'limit': limit, 'cursor': ?cursor},
+      ),
+      TransactionPage.fromJson,
+    );
+  }
+
   // ---------- payment requests and payments ----------
 
   Future<PaymentRequest> createPaymentRequest({

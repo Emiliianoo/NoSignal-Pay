@@ -8,6 +8,7 @@ import 'package:nosignal_pay/models/user.dart';
 import 'package:nosignal_pay/providers/auth_provider.dart';
 import 'package:nosignal_pay/providers/charge_provider.dart';
 import 'package:nosignal_pay/providers/payment_provider.dart';
+import 'package:nosignal_pay/providers/transactions_provider.dart';
 import 'package:nosignal_pay/providers/wallet_provider.dart';
 import 'package:nosignal_pay/screens/charge_amount_screen.dart';
 import 'package:nosignal_pay/screens/charge_qr_screen.dart';
@@ -29,6 +30,7 @@ void main() {
   late ChargeProvider charge;
   late PaymentProvider payment;
   late WalletProvider wallet;
+  late TransactionsProvider transactions;
   late GlobalKey<NavigatorState> navigator;
 
   Future<void> settle(WidgetTester tester) async {
@@ -49,6 +51,7 @@ void main() {
       ..createResult = chargeWith()
       ..paymentRequestResult = chargeWith();
     wallet = WalletProvider(api: api);
+    transactions = TransactionsProvider(api: api);
     charge = ChargeProvider(api: api);
     payment = PaymentProvider(api: api);
     auth = AuthProvider(
@@ -58,6 +61,7 @@ void main() {
         wallet.clear();
         charge.clear();
         payment.clear();
+        transactions.clear();
       },
     );
     await tester.pumpWidget(
@@ -67,6 +71,7 @@ void main() {
           ChangeNotifierProvider.value(value: wallet),
           ChangeNotifierProvider.value(value: charge),
           ChangeNotifierProvider.value(value: payment),
+          ChangeNotifierProvider.value(value: transactions),
         ],
         child: SessionGuard(
           navigatorKey: navigator,
