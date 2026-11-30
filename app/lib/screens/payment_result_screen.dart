@@ -7,6 +7,7 @@ import '../core/money.dart';
 import '../core/routes.dart';
 import '../core/theme.dart';
 import '../providers/payment_provider.dart';
+import '../providers/transactions_provider.dart';
 import '../providers/wallet_provider.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/detail_card.dart';
@@ -20,8 +21,9 @@ class PaymentResultScreen extends StatelessWidget {
   const PaymentResultScreen({super.key});
 
   void _goHome(BuildContext context) {
-    // The balance changed (or may have): ask the server again.
+    // The balance and the movements changed (or may have): ask again.
     context.read<WalletProvider>().load();
+    context.read<TransactionsProvider>().refresh();
     Navigator.popUntil(context, ModalRoute.withName(Routes.home));
     context.read<PaymentProvider>().clear();
   }

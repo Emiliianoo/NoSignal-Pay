@@ -1,14 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../core/dates.dart';
 import '../core/error_messages.dart';
 import '../core/money.dart';
 import '../core/routes.dart';
 import '../core/theme.dart';
 import '../providers/auth_provider.dart';
+import '../providers/transactions_provider.dart';
 import '../providers/wallet_provider.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/top_up_sheet.dart';
+import '../widgets/transaction_row.dart';
 
 /// Greeting, balance card with Cobrar / Pagar / Recargar, and recent
 /// movements. Follows Home.dc.html.
@@ -26,8 +29,22 @@ class _HomeScreenState extends State<HomeScreen> {
     // load() notifies listeners; doing that while the first frame is being
     // built throws, so we wait until it is on screen.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.read<WalletProvider>().load();
+      if (mounted) _refresh();
     });
+  }
+
+  /// Balance and recent movements together (first frame and pull-to-refresh).
+  Future<void> _refresh() async {
+    await Future.wait([
+      context.read<WalletProvider>().load(),
+      context.read<TransactionsProvider>().refresh(),
+    ]);
+  }
+
+  Future<void> _topUp() async {
+    final transactions = context.read<TransactionsProvider>();
+    // The sheet already updated the balance; the new top-up must be listed.
+    if (await TopUpSheet.show(context)) transactions.refresh();
   }
 
   @override
@@ -39,7 +56,7 @@ class _HomeScreenState extends State<HomeScreen> {
       body: SafeArea(
         child: RefreshIndicator(
           color: AppColors.accent,
-          onRefresh: () => context.read<WalletProvider>().load(),
+          onRefresh: _refresh,
           child: ListView(
             // Lets pull-to-refresh work even when the content is short.
             physics: const AlwaysScrollableScrollPhysics(),
@@ -84,30 +101,111 @@ class _HomeScreenState extends State<HomeScreen> {
                 onCharge: () =>
                     Navigator.pushNamed(context, Routes.chargeAmount),
                 onPay: () => Navigator.pushNamed(context, Routes.payScan),
-                onTopUp: () => TopUpSheet.show(context),
+                onTopUp: _topUp,
               ),
               const SizedBox(height: 32),
-              Text('Últimos movimientos', style: text.titleMedium),
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 16,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(AppRadius.card),
-                ),
-                // Until GET /transactions exists.
-                child: Text(
-                  'Aquí verás tus cobros, pagos y recargas.',
-                  style: text.bodySmall,
-                ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        'Últimos movimientos',
+                        style: text.titleMedium,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () =>
+                        Navigator.pushNamed(context, Routes.history),
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.accent,
+                      padding: EdgeInsets.zero,
+                      textStyle: text.labelLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    child: const Text('Ver todos'),
+                  ),
+                ],
               ),
+              // The design's header row is 44 high plus a 12 gap; ours is 48
+              // (the button's touch area), so 8 keeps the same total.
+              const SizedBox(height: 8),
+              const _RecentTransactions(),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The last [count] movements, or what to show while they load or fail.
+class _RecentTransactions extends StatelessWidget {
+  const _RecentTransactions();
+
+  static const count = 4;
+
+  @override
+  Widget build(BuildContext context) {
+    final transactions = context.watch<TransactionsProvider>();
+    final text = Theme.of(context).textTheme;
+    final items = transactions.items.take(count).toList();
+    final errorCode = transactions.errorCode;
+
+    if (items.isNotEmpty) {
+      return TransactionsCard(
+        children: [
+          for (final item in items)
+            TransactionRow(
+              item: item,
+              subtitle: formatRecentDateTime(item.createdAt),
+            ),
+        ],
+      );
+    }
+
+    final Widget content = switch (transactions.status) {
+      TransactionsStatus.error => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(
+            liveRegion: true,
+            child: Text(errorMessage(errorCode ?? ''), style: text.bodySmall),
+          ),
+          TextButton(
+            onPressed: () => context.read<TransactionsProvider>().refresh(),
+            style: TextButton.styleFrom(padding: EdgeInsets.zero),
+            child: const Text('Reintentar'),
+          ),
+        ],
+      ),
+      TransactionsStatus.loaded => Text(
+        'Aquí verás tus cobros, pagos y recargas.',
+        style: text.bodySmall,
+      ),
+      _ => const Center(
+        child: SizedBox.square(
+          dimension: 24,
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            color: AppColors.accent,
+            semanticsLabel: 'Cargando movimientos',
+          ),
+        ),
+      ),
+    };
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+      ),
+      child: content,
     );
   }
 }

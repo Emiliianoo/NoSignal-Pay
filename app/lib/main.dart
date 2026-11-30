@@ -9,10 +9,12 @@ import 'core/token_storage.dart';
 import 'providers/auth_provider.dart';
 import 'providers/charge_provider.dart';
 import 'providers/payment_provider.dart';
+import 'providers/transactions_provider.dart';
 import 'providers/wallet_provider.dart';
 import 'screens/charge_amount_screen.dart';
 import 'screens/charge_qr_screen.dart';
 import 'screens/confirm_payment_screen.dart';
+import 'screens/history_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/payment_result_screen.dart';
@@ -35,14 +37,17 @@ void main() {
   final wallet = WalletProvider(api: api);
   final charge = ChargeProvider(api: api);
   final payment = PaymentProvider(api: api);
+  final transactions = TransactionsProvider(api: api);
   final auth = AuthProvider(
     api: api,
     tokenStorage: tokenStorage,
-    // The next user must not see this balance, charge or half-finished payment.
+    // The next user must not see this balance, charge, half-finished payment
+    // or movements.
     onSignedOut: () {
       wallet.clear();
       charge.clear();
       payment.clear();
+      transactions.clear();
     },
   );
 
@@ -56,6 +61,7 @@ void main() {
         ChangeNotifierProvider.value(value: wallet),
         ChangeNotifierProvider.value(value: charge),
         ChangeNotifierProvider.value(value: payment),
+        ChangeNotifierProvider.value(value: transactions),
       ],
       child: SessionGuard(
         navigatorKey: _navigatorKey,
@@ -94,6 +100,7 @@ class NoSignalApp extends StatelessWidget {
         Routes.payScan: (_) => const ScanScreen(),
         Routes.payConfirm: (_) => const ConfirmPaymentScreen(),
         Routes.payResult: (_) => const PaymentResultScreen(),
+        Routes.history: (_) => const HistoryScreen(),
       },
     );
   }

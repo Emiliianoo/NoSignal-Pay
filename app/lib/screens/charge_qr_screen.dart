@@ -11,6 +11,7 @@ import '../core/money.dart';
 import '../core/theme.dart';
 import '../models/payment_request.dart';
 import '../providers/charge_provider.dart';
+import '../providers/transactions_provider.dart';
 import '../providers/wallet_provider.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/detail_card.dart';
@@ -58,15 +59,19 @@ class _ChargeQrScreenState extends State<ChargeQrScreen> {
     _lastStatus = status;
 
     if (status == ChargeStatus.paid) {
-      context.read<WalletProvider>().load(); // the money just arrived
+      // The money just arrived: new balance and a new movement.
+      context.read<WalletProvider>().load();
+      context.read<TransactionsProvider>().refresh();
     }
   }
 
   void _onPopped() {
     final wallet = context.read<WalletProvider>();
+    final transactions = context.read<TransactionsProvider>();
     _charge.clear();
     // The payment may have arrived between the last check and now.
     wallet.load();
+    transactions.refresh();
   }
 
   void _goHome() => Navigator.pop(context);

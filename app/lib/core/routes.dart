@@ -10,4 +10,5 @@ abstract final class Routes {
   static const payScan = '/pay/scan';
   static const payConfirm = '/pay/confirm';
   static const payResult = '/pay/result';
+  static const history = '/history';
 }

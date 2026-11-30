@@ -8,6 +8,7 @@ import 'package:nosignal_pay/core/error_messages.dart';
 import 'package:nosignal_pay/core/routes.dart';
 import 'package:nosignal_pay/models/payment_request.dart';
 import 'package:nosignal_pay/providers/charge_provider.dart';
+import 'package:nosignal_pay/providers/transactions_provider.dart';
 import 'package:nosignal_pay/providers/wallet_provider.dart';
 import 'package:nosignal_pay/screens/charge_amount_screen.dart';
 import 'package:nosignal_pay/screens/charge_qr_screen.dart';
@@ -22,6 +23,7 @@ void main() {
   late FakeApiClient api;
   late ChargeProvider charge;
   late WalletProvider wallet;
+  late TransactionsProvider transactions;
 
   Future<void> settle(WidgetTester tester) async {
     await tester.pump();
@@ -42,11 +44,13 @@ void main() {
       ..walletResult = walletWith(195000);
     charge = ChargeProvider(api: api);
     wallet = WalletProvider(api: api);
+    transactions = TransactionsProvider(api: api);
     await tester.pumpWidget(
       MultiProvider(
         providers: [
           ChangeNotifierProvider.value(value: charge),
           ChangeNotifierProvider.value(value: wallet),
+          ChangeNotifierProvider.value(value: transactions),
         ],
         child: MaterialApp(
           initialRoute: Routes.home,
@@ -214,6 +218,7 @@ void main() {
 
       expect(find.text(r'Recibiste $85.50'), findsOneWidget);
       expect(find.text(r'$1,950.00'), findsOneWidget);
+      expect(transactions.status, TransactionsStatus.loaded); // listed
 
       await tester.tap(find.text('Listo'));
       await settle(tester);
@@ -286,6 +291,7 @@ void main() {
       expect(find.byType(ChargeAmountScreen), findsNothing);
       expect(api.paymentRequestIds, hasLength(asked));
       expect(wallet.balanceCents, 195000);
+      expect(api.transactionCursors, [null]);
     });
 
     testWidgets('copies the code', (tester) async {

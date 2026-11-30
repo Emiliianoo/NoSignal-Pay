@@ -6,6 +6,7 @@ import 'package:nosignal_pay/core/api_exception.dart';
 import 'package:nosignal_pay/core/error_messages.dart';
 import 'package:nosignal_pay/core/routes.dart';
 import 'package:nosignal_pay/providers/payment_provider.dart';
+import 'package:nosignal_pay/providers/transactions_provider.dart';
 import 'package:nosignal_pay/providers/wallet_provider.dart';
 import 'package:nosignal_pay/screens/confirm_payment_screen.dart';
 import 'package:nosignal_pay/screens/payment_result_screen.dart';
@@ -25,6 +26,7 @@ void main() {
       ..paymentRequestResult = chargeWith();
     payment = PaymentProvider(api: api);
     final wallet = WalletProvider(api: api);
+    final transactions = TransactionsProvider(api: api);
     await wallet.load();
     await payment.loadFromQr(qrText);
 
@@ -33,6 +35,7 @@ void main() {
         providers: [
           ChangeNotifierProvider.value(value: payment),
           ChangeNotifierProvider.value(value: wallet),
+          ChangeNotifierProvider.value(value: transactions),
         ],
         child: MaterialApp(
           initialRoute: Routes.home,
@@ -80,6 +83,7 @@ void main() {
 
     expect(find.text('home'), findsOneWidget);
     expect(payment.status, PaymentStatus.idle);
+    expect(api.transactionCursors, [null]); // the payment gets listed
   });
 
   testWidgets('no response opens the retry screen; retry uses the same key', (
