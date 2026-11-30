@@ -79,3 +79,13 @@ jobs:
 
       - name: Run tests
         run: flutter test
+
+      # Catches Android-only breakage (Gradle, manifest, plugins) that
+      # analyze and test cannot see. Debug needs no signing key.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Build Android APK
+        run: flutter build apk --debug
