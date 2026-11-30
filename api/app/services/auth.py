@@ -16,7 +16,7 @@ def register_user(db: Session, *, email: str, password: str, display_name: str) 
     """Create the user and their wallet in one database transaction."""
     user = User(
         email=normalize_email(email),
-        display_name=display_name.strip(),
+        display_name=display_name,
         password_hash=hash_password(password),
     )
     db.add(user)

@@ -10,6 +10,7 @@ import '../providers/payment_provider.dart';
 import '../providers/wallet_provider.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/detail_card.dart';
+import '../widgets/fill_or_scroll.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/result_parts.dart';
 
@@ -44,12 +45,7 @@ class PaymentResultScreen extends StatelessWidget {
         if (!didPop) _goHome(context);
       },
       child: Scaffold(
-        body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 132, 24, 32),
-            child: body,
-          ),
-        ),
+        body: SafeArea(child: FillOrScroll(top: 132, child: body)),
       ),
     );
   }
@@ -103,6 +99,7 @@ class _Paid extends StatelessWidget {
           ),
         ),
         const Spacer(),
+        const SizedBox(height: 24),
         PrimaryButton(label: 'Listo', onPressed: onDone),
       ],
     );
@@ -144,12 +141,13 @@ class _NotConfirmed extends StatelessWidget {
         const SizedBox(height: 16),
         Text(
           finalError == null
-              ? 'Se perdió la conexión antes de recibir respuesta. '
+              ? 'No recibimos una respuesta clara del servidor. '
                     'Reintentar es seguro: no se te cobrará dos veces.'
               : errorMessage(finalError),
           style: text.bodyLarge?.copyWith(color: AppColors.textSecondary),
         ),
         const Spacer(),
+        const SizedBox(height: 24),
         if (finalError == null) ...[
           PrimaryButton(
             label: 'Reintentar',

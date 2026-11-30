@@ -1,8 +1,8 @@
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import EmailStr, Field
+from pydantic import EmailStr, Field, StringConstraints
 
 from app.schemas.common import NO_NULL_CHARACTER, RequestModel, ResponseModel
 
@@ -10,7 +10,13 @@ from app.schemas.common import NO_NULL_CHARACTER, RequestModel, ResponseModel
 class RegisterRequest(RequestModel):
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
-    display_name: str = Field(min_length=1, max_length=50, pattern=NO_NULL_CHARACTER)
+    # Spaces around the name are removed first, so a blank name does not count as 1 character.
+    display_name: Annotated[
+        str,
+        StringConstraints(
+            strip_whitespace=True, min_length=1, max_length=50, pattern=NO_NULL_CHARACTER
+        ),
+    ]
 
 
 class LoginRequest(RequestModel):

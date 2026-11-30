@@ -137,10 +137,9 @@ class ChargeProvider extends ChangeNotifier {
     } on ApiException catch (error) {
       if (generation != _generation) return;
       _errorCode = error.code;
-      // No answer or a server failure may be temporary: keep asking. A 4xx
-      // (for example, the charge does not exist) will not change.
-      final statusCode = error.statusCode;
-      if (statusCode != null && statusCode < 500) _finish(ChargeStatus.error);
+      // An unknown outcome may be temporary: keep asking. A clear "no" (for
+      // example, the charge does not exist) will not change.
+      if (!error.isOutcomeUnknown) _finish(ChargeStatus.error);
       notifyListeners();
     } finally {
       // After clear() the flag belongs to the next charge.

@@ -93,6 +93,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           controller: _name,
                           helperText: 'Es el nombre que verá quien te pague.',
                           keyboardType: TextInputType.name,
+                          maxLength: 50,
                           textInputAction: TextInputAction.next,
                           autofillHints: const [AutofillHints.name],
                           onChanged: (_) => auth.clearError(),

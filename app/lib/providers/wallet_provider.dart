@@ -16,6 +16,10 @@ class WalletProvider extends ChangeNotifier {
   int? _balanceCents;
   String? _errorCode;
 
+  /// Changes on every [clear]. A response that belongs to an older number
+  /// arrived too late (the user already signed out) and is ignored.
+  int _generation = 0;
+
   WalletStatus get status => _status;
 
   /// The last balance we got, or null if it never loaded. It stays visible
@@ -25,14 +29,17 @@ class WalletProvider extends ChangeNotifier {
 
   Future<void> load() async {
     if (_status == WalletStatus.loading) return;
+    final generation = _generation;
     _status = WalletStatus.loading;
     _errorCode = null;
     notifyListeners();
     try {
       final wallet = await _api.getWallet();
+      if (generation != _generation) return;
       _balanceCents = wallet.balanceCents;
       _status = WalletStatus.loaded;
     } on ApiException catch (error) {
+      if (generation != _generation) return;
       _errorCode = error.code;
       _status = WalletStatus.error;
     }
@@ -42,6 +49,7 @@ class WalletProvider extends ChangeNotifier {
   /// Forgets everything; AuthProvider calls this on sign out so the next user
   /// never sees the previous user's balance.
   void clear() {
+    _generation++;
     _status = WalletStatus.initial;
     _balanceCents = null;
     _errorCode = null;

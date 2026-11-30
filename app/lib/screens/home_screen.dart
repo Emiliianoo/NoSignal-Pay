@@ -25,14 +25,8 @@ class _HomeScreenState extends State<HomeScreen> {
     // load() notifies listeners; doing that while the first frame is being
     // built throws, so we wait until it is on screen.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<WalletProvider>().load();
+      if (mounted) context.read<WalletProvider>().load();
     });
-  }
-
-  Future<void> _logout() async {
-    await context.read<AuthProvider>().logout();
-    if (!mounted) return;
-    Navigator.pushNamedAndRemoveUntil(context, Routes.login, (_) => false);
   }
 
   // Temporary until the top-up sheet exists.
@@ -76,7 +70,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     offset: const Offset(10, 0), // margin-right: -10px
                     child: IconButton(
                       tooltip: 'Cerrar sesión',
-                      onPressed: _logout,
+                      // SessionGuard opens login.
+                      onPressed: () => context.read<AuthProvider>().logout(),
                       iconSize: 24,
                       constraints: const BoxConstraints.tightFor(
                         width: 44,

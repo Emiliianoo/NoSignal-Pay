@@ -8,13 +8,13 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../core/error_messages.dart';
 import '../core/money.dart';
-import '../core/routes.dart';
 import '../core/theme.dart';
 import '../models/payment_request.dart';
 import '../providers/charge_provider.dart';
 import '../providers/wallet_provider.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/detail_card.dart';
+import '../widgets/fill_or_scroll.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/result_parts.dart';
 
@@ -34,7 +34,6 @@ class _ChargeQrScreenState extends State<ChargeQrScreen> {
   /// Kept here because the provider forgets the charge when it creates another
   /// one or when this screen is closing, and it still has to be drawn.
   PaymentRequest? _request;
-  bool _isLeaving = false;
 
   @override
   void initState() {
@@ -60,15 +59,10 @@ class _ChargeQrScreenState extends State<ChargeQrScreen> {
 
     if (status == ChargeStatus.paid) {
       context.read<WalletProvider>().load(); // the money just arrived
-    } else if (status == ChargeStatus.idle && !_isLeaving) {
-      // Cleared from outside: the session ended. Don't leave a QR on screen
-      // that nobody is checking any more.
-      Navigator.pushNamedAndRemoveUntil(context, Routes.login, (_) => false);
     }
   }
 
   void _onPopped() {
-    _isLeaving = true;
     final wallet = context.read<WalletProvider>();
     _charge.clear();
     // The payment may have arrived between the last check and now.
@@ -122,7 +116,7 @@ class _ChargeQrScreenState extends State<ChargeQrScreen> {
       },
       child: Scaffold(
         body: SafeArea(
-          child: _FillOrScroll(
+          child: FillOrScroll(
             top:
                 charge.status == ChargeStatus.waiting ||
                     charge.status == ChargeStatus.idle
@@ -130,30 +124,6 @@ class _ChargeQrScreenState extends State<ChargeQrScreen> {
                 : 132,
             child: body,
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Fills the screen when the content fits (so Spacer works) and scrolls when
-/// it does not.
-class _FillOrScroll extends StatelessWidget {
-  const _FillOrScroll({required this.top, required this.child});
-
-  final double top;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) => SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(24, top, 24, 32),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            minHeight: constraints.maxHeight - top - 32,
-          ),
-          child: IntrinsicHeight(child: child),
         ),
       ),
     );

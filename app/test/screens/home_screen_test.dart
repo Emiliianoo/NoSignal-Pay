@@ -7,6 +7,7 @@ import 'package:nosignal_pay/core/token_storage.dart';
 import 'package:nosignal_pay/providers/auth_provider.dart';
 import 'package:nosignal_pay/providers/wallet_provider.dart';
 import 'package:nosignal_pay/screens/home_screen.dart';
+import 'package:nosignal_pay/widgets/session_guard.dart';
 import 'package:provider/provider.dart';
 
 import '../support/fakes.dart';
@@ -20,6 +21,7 @@ void main() {
     api = FakeApiClient()
       ..meResult = ana
       ..walletResult = walletResult;
+    final navigatorKey = GlobalKey<NavigatorState>();
     final wallet = WalletProvider(api: api);
     final auth = AuthProvider(
       api: api,
@@ -33,12 +35,16 @@ void main() {
           ChangeNotifierProvider.value(value: auth),
           ChangeNotifierProvider.value(value: wallet),
         ],
-        child: MaterialApp(
-          initialRoute: Routes.home,
-          routes: {
-            Routes.home: (_) => const HomeScreen(),
-            Routes.login: (_) => const Text('login'),
-          },
+        child: SessionGuard(
+          navigatorKey: navigatorKey,
+          child: MaterialApp(
+            navigatorKey: navigatorKey,
+            initialRoute: Routes.home,
+            routes: {
+              Routes.home: (_) => const HomeScreen(),
+              Routes.login: (_) => const Text('login'),
+            },
+          ),
         ),
       ),
     );

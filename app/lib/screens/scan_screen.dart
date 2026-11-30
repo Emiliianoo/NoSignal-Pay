@@ -28,6 +28,12 @@ class _ScanScreenState extends State<ScanScreen> {
   /// reading is processed; otherwise several confirm screens would open.
   bool _handlingCode = false;
 
+  /// The camera keeps seeing a code that failed. It is not sent again until
+  /// this time passes, or the app would call the server several times a second.
+  static const _retryDelay = Duration(seconds: 3);
+  String? _failedCode;
+  DateTime? _failedAt;
+
   @override
   void dispose() {
     _code.dispose();
@@ -38,6 +44,12 @@ class _ScanScreenState extends State<ScanScreen> {
   void _onDetect(BarcodeCapture capture) {
     final raw = capture.barcodes.firstOrNull?.rawValue;
     if (raw == null || _handlingCode) return;
+    final failedAt = _failedAt;
+    if (raw == _failedCode &&
+        failedAt != null &&
+        DateTime.now().difference(failedAt) < _retryDelay) {
+      return;
+    }
     _submit(raw);
   }
 
@@ -50,14 +62,27 @@ class _ScanScreenState extends State<ScanScreen> {
     if (!mounted) return;
     if (ok) {
       // Pause the camera while confirming; it resumes when the user comes back.
-      await _scanner.stop();
+      await _tryCamera(_scanner.stop);
       if (!mounted) return;
       await Navigator.pushNamed(context, Routes.payConfirm);
       if (!mounted) return;
-      await _scanner.start();
+      await _tryCamera(_scanner.start);
+    } else {
+      _failedCode = raw;
+      _failedAt = DateTime.now();
     }
     // Back here (error, or the user came back from confirm): read again.
     _handlingCode = false;
+  }
+
+  /// Without a camera or its permission these calls fail; the paste field must
+  /// keep working anyway.
+  Future<void> _tryCamera(Future<void> Function() action) async {
+    try {
+      await action();
+    } on MobileScannerException {
+      // The camera box already shows that there is no image.
+    }
   }
 
   void _leave() {
@@ -86,7 +111,13 @@ class _ScanScreenState extends State<ScanScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 56, 24, 0),
+                  // With the keyboard open there is little room left.
+                  padding: EdgeInsets.fromLTRB(
+                    24,
+                    MediaQuery.viewInsetsOf(context).bottom > 0 ? 8 : 56,
+                    24,
+                    0,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [

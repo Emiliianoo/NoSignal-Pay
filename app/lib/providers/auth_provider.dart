@@ -23,8 +23,11 @@ class AuthProvider extends ChangeNotifier {
   }) {
     // A request with a token got a 401: the token expired or is no longer
     // valid, so the session is over.
-    _api.onUnauthorized = _endSession;
+    _api.onUnauthorized = _expireSession;
   }
+
+  /// Shown by the login screen: "Tu sesión terminó. Vuelve a entrar."
+  static const _sessionEnded = 'token_expired';
 
   final ApiClient _api;
   final TokenStorage _tokenStorage;
@@ -36,6 +39,7 @@ class AuthProvider extends ChangeNotifier {
   AuthStatus _status = AuthStatus.unknown;
   User? _user;
   bool _isLoading = false;
+  bool _isEnding = false;
   String? _errorCode;
 
   AuthStatus get status => _status;
@@ -65,9 +69,7 @@ class AuthProvider extends ChangeNotifier {
       notifyListeners();
     } on ApiException catch (error) {
       if (error.statusCode == 401) {
-        // The token expired. onUnauthorized also ends the session, but without
-        // waiting; we wait here so status is signedOut when this returns.
-        await _endSession();
+        await _endSession(errorCode: _sessionEnded);
         return;
       }
       // No network or server down: we cannot confirm the session. Keep the
@@ -98,7 +100,6 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> logout() async {
-    _errorCode = null;
     await _endSession();
   }
 
@@ -133,8 +134,21 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> _endSession() async {
-    await _tokenStorage.delete();
+  /// The server rejected the token. Several requests can fail at once; only the
+  /// first one finds the session open.
+  void _expireSession() {
+    if (_status != AuthStatus.signedIn || _isEnding) return;
+    _endSession(errorCode: _sessionEnded);
+  }
+
+  Future<void> _endSession({String? errorCode}) async {
+    _isEnding = true;
+    try {
+      await _tokenStorage.delete();
+    } finally {
+      _isEnding = false;
+    }
+    _errorCode = errorCode;
     onSignedOut?.call();
     _setSignedOut();
   }

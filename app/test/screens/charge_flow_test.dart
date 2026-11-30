@@ -58,7 +58,6 @@ void main() {
                 child: const Text('home'),
               ),
             ),
-            Routes.login: (_) => const Text('login'),
             Routes.chargeAmount: (_) => const ChargeAmountScreen(),
             Routes.chargeQr: (_) => const ChargeQrScreen(),
           },
@@ -287,16 +286,6 @@ void main() {
       expect(find.byType(ChargeAmountScreen), findsNothing);
       expect(api.paymentRequestIds, hasLength(asked));
       expect(wallet.balanceCents, 195000);
-    });
-
-    testWidgets('a session that ends opens login', (tester) async {
-      await openQr(tester);
-
-      charge.clear(); // what onSignedOut does
-      await settle(tester);
-
-      expect(find.text('login'), findsOneWidget);
-      expect(find.byType(ChargeQrScreen), findsNothing);
     });
 
     testWidgets('copies the code', (tester) async {

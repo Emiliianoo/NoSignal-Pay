@@ -198,6 +198,26 @@ void main() {
     expect(calls, 1);
   });
 
+  test('a late 401 of an old token does not call onUnauthorized', () async {
+    var calls = 0;
+    var token = 'old-token';
+    final adapter = FakeAdapter((_) {
+      token = 'new-token'; // signed in again while the request was on its way
+      return jsonBody(401, {
+        'error': {'code': 'token_expired', 'message': '', 'details': null},
+      });
+    });
+    final client = ApiClient(
+      baseUrl: 'http://api.test',
+      readToken: () async => token,
+      dio: Dio()..httpClientAdapter = adapter,
+    )..onUnauthorized = () => calls++;
+
+    await expectLater(client.getMe(), throwsA(isA<ApiException>()));
+
+    expect(calls, 0);
+  });
+
   test('a 401 on login (no token) does not call onUnauthorized', () async {
     var calls = 0;
     final adapter = FakeAdapter(
@@ -218,4 +238,38 @@ void main() {
 
     expect(calls, 0);
   });
+
+  for (final (name, body) in [
+    ('HTML', '<html>Sign in to the Wi-Fi</html>'),
+    ('JSON of something else', '{"hello": "world"}'),
+    (
+      'JSON with a wrong date',
+      '{"id":"1","email":"a","display_name":"A","created_at":"x"}',
+    ),
+  ]) {
+    test('a 200 with $name becomes unknown_error', () async {
+      final adapter = FakeAdapter(
+        (_) => ResponseBody.fromString(
+          body,
+          200,
+          headers: {
+            Headers.contentTypeHeader: [
+              name == 'HTML' ? 'text/html' : Headers.jsonContentType,
+            ],
+          },
+        ),
+      );
+
+      await expectLater(
+        clientWith(adapter).getMe(),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.code,
+            'code',
+            ApiException.unknownError,
+          ),
+        ),
+      );
+    });
+  }
 }

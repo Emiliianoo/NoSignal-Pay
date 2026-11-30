@@ -62,6 +62,14 @@ cd app && flutter analyze && flutter test
 
 CI runs all of these on pull requests and on pushes to `main` and `develop`.
 
+## Known limitations
+
+Acceptable for simulated money, but not for a real wallet:
+
+- No limit on sign-in attempts.
+- Tokens last 24 hours and cannot be revoked or renewed.
+- Release builds need the API on HTTPS; plain HTTP works only in debug builds.
+
 ## Project layout
 
 ```text

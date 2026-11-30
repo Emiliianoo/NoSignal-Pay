@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nosignal_pay/core/api_exception.dart';
 import 'package:nosignal_pay/models/payment_request.dart';
@@ -115,6 +117,77 @@ void main() {
 
       await payment.loadFromQr(qrText);
       expect(payment.idempotencyKey, isNot(firstKey));
+    });
+  });
+
+  group('late answers after clear', () {
+    for (final (name, late) in [
+      ('charge', chargeWith() as Object),
+      ('error', apiError(404, 'payment_request_not_found')),
+    ]) {
+      test('a late $name does not come back', () async {
+        final gate = api.pollGate = Completer<void>();
+        api.paymentRequestResult = late;
+        final loading = payment.loadFromQr(qrText);
+
+        payment.clear();
+        gate.complete();
+
+        expect(await loading, isFalse);
+        expect(payment.status, PaymentStatus.idle);
+        expect(payment.request, isNull);
+        expect(payment.errorCode, isNull);
+        expect(payment.idempotencyKey, isNull);
+      });
+    }
+
+    for (final (name, late) in [
+      ('payment', paidWith() as Object),
+      ('error', apiError(null, ApiException.timeout)),
+    ]) {
+      test('a late $name result does not come back', () async {
+        api.paymentRequestResult = chargeWith();
+        await payment.loadFromQr(qrText);
+        final gate = api.gate = Completer<void>();
+        api.payResults.add(late);
+        final paying = payment.confirm();
+
+        payment.clear();
+        gate.complete();
+
+        expect(await paying, isFalse);
+        expect(payment.status, PaymentStatus.idle);
+        expect(payment.result, isNull);
+        expect(payment.errorCode, isNull);
+      });
+    }
+  });
+
+  group('unknown outcome', () {
+    for (final (error, expected) in [
+      (apiError(null, ApiException.networkError), true),
+      (apiError(null, ApiException.timeout), true),
+      (apiError(500, 'internal_error'), true),
+      (apiError(502, ApiException.unknownError), true),
+      (apiError(200, ApiException.unknownError), true),
+      (apiError(409, 'payment_request_already_paid'), false),
+      (apiError(422, 'insufficient_funds'), false),
+    ]) {
+      test('${error.statusCode} ${error.code}: canRetry $expected', () async {
+        api.paymentRequestResult = chargeWith();
+        await payment.loadFromQr(qrText);
+        api.payResults.add(error);
+
+        await payment.confirm();
+
+        expect(payment.canRetry, expected);
+      });
+    }
+
+    test('a failed scan is never retryable as a payment', () async {
+      api.paymentRequestResult = apiError(null, ApiException.networkError);
+      await payment.loadFromQr(qrText);
+      expect(payment.canRetry, isFalse);
     });
   });
 }

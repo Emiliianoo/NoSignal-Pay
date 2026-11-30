@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nosignal_pay/core/api_exception.dart';
@@ -97,6 +99,49 @@ void main() {
 
     expect(find.text(r'Le pagaste $85.50 a Mariana Cruz'), findsOneWidget);
     expect(api.payKeys[0], api.payKeys[1]);
+  });
+
+  testWidgets('the back gesture does nothing while paying', (tester) async {
+    await pumpConfirm(tester);
+    api.gate = Completer<void>();
+    api.payResults.add(paidWith());
+    await tester.tap(find.text(r'Pagar $85.50'));
+    await tester.pump();
+
+    await tester.binding.handlePopRoute(); // Android back
+    await tester.pump(); // a pop would start its animation here
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(ConfirmPaymentScreen), findsOneWidget);
+
+    api.gate!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text(r'Le pagaste $85.50 a Mariana Cruz'), findsOneWidget);
+  });
+
+  testWidgets('a server failure opens the retry screen', (tester) async {
+    await pumpConfirm(tester);
+    api.payResults.add(apiError(500, 'internal_error'));
+
+    await tester.tap(find.text(r'Pagar $85.50'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Reintentar'), findsOneWidget);
+  });
+
+  testWidgets('the result fits a small phone by scrolling', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 480);
+    addTearDown(tester.view.reset);
+    await pumpConfirm(tester);
+    api.payResults.add(paidWith());
+    await payment.confirm();
+    tester
+        .state<NavigatorState>(find.byType(Navigator))
+        .pushNamed(Routes.payResult);
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a clear "no" stays on confirm with the message', (tester) async {
