@@ -49,6 +49,7 @@ class PaymentProvider extends ChangeNotifier {
   MoneyOperation? _result;
   String? _errorCode;
   String? _idempotencyKey;
+  bool _isOutcomeUnknown = false;
 
   /// Changes on every [loadFromQr] and [clear]. A response that belongs to an older
   /// number arrived too late (the user already left) and is ignored.
@@ -66,18 +67,16 @@ class PaymentProvider extends ChangeNotifier {
   /// The key sent with the payment. Exposed for tests.
   String? get idempotencyKey => _idempotencyKey;
 
-  /// True when the outcome of the last [confirm] is unknown (no response).
-  /// Retrying with the same key is safe in that case.
-  bool get canRetry =>
-      _status == PaymentStatus.error &&
-      (_errorCode == ApiException.networkError ||
-          _errorCode == ApiException.timeout);
+  /// True when the outcome of the last [confirm] is unknown: the payment may
+  /// have been made. Retrying with the same key is safe in that case.
+  bool get canRetry => _status == PaymentStatus.error && _isOutcomeUnknown;
 
   /// Validates the scanned or pasted text and loads the charge it points to.
   /// Returns true when the charge can be paid.
   Future<bool> loadFromQr(String rawText) async {
     if (_status == PaymentStatus.loadingPreview) return false;
     final generation = ++_generation;
+    _isOutcomeUnknown = false;
 
     final id = parsePaymentRequestQr(rawText);
     if (id == null) {
@@ -125,6 +124,7 @@ class PaymentProvider extends ChangeNotifier {
 
     final generation = _generation;
     _status = PaymentStatus.paying;
+    _isOutcomeUnknown = false;
     _errorCode = null;
     notifyListeners();
 
@@ -140,6 +140,7 @@ class PaymentProvider extends ChangeNotifier {
       return true;
     } on ApiException catch (error) {
       if (generation != _generation) return false;
+      _isOutcomeUnknown = error.isOutcomeUnknown;
       _fail(error.code); // the key is kept on purpose
       return false;
     }
@@ -153,6 +154,7 @@ class PaymentProvider extends ChangeNotifier {
     _result = null;
     _errorCode = null;
     _idempotencyKey = null;
+    _isOutcomeUnknown = false;
     notifyListeners();
   }
 

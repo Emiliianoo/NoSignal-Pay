@@ -69,6 +69,16 @@ void main() {
     expect(find.text('home'), findsOneWidget);
   });
 
+  testWidgets('the name stops at 50 characters', (tester) async {
+    await pumpRegister(tester);
+
+    await tester.enterText(find.byType(TextField).at(0), 'a' * 50);
+    await tester.enterText(find.byType(TextField).at(0), 'a' * 51);
+
+    final field = tester.widget<TextField>(find.byType(TextField).at(0));
+    expect(field.controller!.text.length, 50);
+  });
+
   testWidgets('shows the message for email_already_registered', (tester) async {
     await pumpRegister(tester);
     api.loginResult = apiError(409, 'email_already_registered');

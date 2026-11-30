@@ -125,6 +125,12 @@ class ApiClient {
       return parse(response.data as Map<String, dynamic>);
     } on DioException catch (error) {
       throw toApiException(error);
+    } on TypeError {
+      // A 2xx that is not our JSON, for example the sign-in page of a public
+      // Wi-Fi. Without this the provider would keep loading forever.
+      throw _unexpected(200);
+    } on FormatException {
+      throw _unexpected(200); // a date that is not a date
     }
   }
 
@@ -181,10 +187,12 @@ class ApiClient {
         message: body['message'] as String? ?? '',
       );
     }
-    return ApiException(
-      statusCode: response.statusCode,
-      code: ApiException.unknownError,
-      message: 'Unexpected response from the server.',
-    );
+    return _unexpected(response.statusCode);
   }
+
+  static ApiException _unexpected(int? statusCode) => ApiException(
+    statusCode: statusCode,
+    code: ApiException.unknownError,
+    message: 'Unexpected response from the server.',
+  );
 }

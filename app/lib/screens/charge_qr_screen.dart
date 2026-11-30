@@ -14,6 +14,7 @@ import '../providers/charge_provider.dart';
 import '../providers/wallet_provider.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/detail_card.dart';
+import '../widgets/fill_or_scroll.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/result_parts.dart';
 
@@ -115,7 +116,7 @@ class _ChargeQrScreenState extends State<ChargeQrScreen> {
       },
       child: Scaffold(
         body: SafeArea(
-          child: _FillOrScroll(
+          child: FillOrScroll(
             top:
                 charge.status == ChargeStatus.waiting ||
                     charge.status == ChargeStatus.idle
@@ -123,30 +124,6 @@ class _ChargeQrScreenState extends State<ChargeQrScreen> {
                 : 132,
             child: body,
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Fills the screen when the content fits (so Spacer works) and scrolls when
-/// it does not.
-class _FillOrScroll extends StatelessWidget {
-  const _FillOrScroll({required this.top, required this.child});
-
-  final double top;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) => SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(24, top, 24, 32),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            minHeight: constraints.maxHeight - top - 32,
-          ),
-          child: IntrinsicHeight(child: child),
         ),
       ),
     );

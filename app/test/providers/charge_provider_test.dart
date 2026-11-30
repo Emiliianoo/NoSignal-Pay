@@ -142,6 +142,18 @@ void main() {
       expect(charge.errorCode, isNull);
     });
 
+    testWidgets('an answer that is not from the API keeps asking', (
+      tester,
+    ) async {
+      await create();
+      api.paymentRequestResult = apiError(200, ApiException.unknownError);
+
+      await tester.pump(const Duration(seconds: 2));
+
+      expect(charge.status, ChargeStatus.waiting);
+      charge.clear();
+    });
+
     testWidgets('a 404 stops with an error', (tester) async {
       await create();
       api.paymentRequestResult = apiError(404, 'payment_request_not_found');

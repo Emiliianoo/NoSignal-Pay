@@ -25,7 +25,7 @@ class _HomeScreenState extends State<HomeScreen> {
     // load() notifies listeners; doing that while the first frame is being
     // built throws, so we wait until it is on screen.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<WalletProvider>().load();
+      if (mounted) context.read<WalletProvider>().load();
     });
   }
 

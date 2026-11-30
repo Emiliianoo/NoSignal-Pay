@@ -162,4 +162,32 @@ void main() {
       });
     }
   });
+
+  group('unknown outcome', () {
+    for (final (error, expected) in [
+      (apiError(null, ApiException.networkError), true),
+      (apiError(null, ApiException.timeout), true),
+      (apiError(500, 'internal_error'), true),
+      (apiError(502, ApiException.unknownError), true),
+      (apiError(200, ApiException.unknownError), true),
+      (apiError(409, 'payment_request_already_paid'), false),
+      (apiError(422, 'insufficient_funds'), false),
+    ]) {
+      test('${error.statusCode} ${error.code}: canRetry $expected', () async {
+        api.paymentRequestResult = chargeWith();
+        await payment.loadFromQr(qrText);
+        api.payResults.add(error);
+
+        await payment.confirm();
+
+        expect(payment.canRetry, expected);
+      });
+    }
+
+    test('a failed scan is never retryable as a payment', () async {
+      api.paymentRequestResult = apiError(null, ApiException.networkError);
+      await payment.loadFromQr(qrText);
+      expect(payment.canRetry, isFalse);
+    });
+  });
 }

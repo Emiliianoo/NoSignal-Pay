@@ -23,6 +23,13 @@ class ApiException implements Exception {
   final String code;
   final String message;
 
+  /// True when we cannot tell what the server did: no answer, a server failure
+  /// (5xx) or an answer that is not from our API. A clear "no" is false.
+  bool get isOutcomeUnknown {
+    final status = statusCode;
+    return status == null || status >= 500 || code == unknownError;
+  }
+
   @override
   String toString() => 'ApiException($statusCode, $code, $message)';
 }

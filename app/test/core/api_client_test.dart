@@ -238,4 +238,38 @@ void main() {
 
     expect(calls, 0);
   });
+
+  for (final (name, body) in [
+    ('HTML', '<html>Sign in to the Wi-Fi</html>'),
+    ('JSON of something else', '{"hello": "world"}'),
+    (
+      'JSON with a wrong date',
+      '{"id":"1","email":"a","display_name":"A","created_at":"x"}',
+    ),
+  ]) {
+    test('a 200 with $name becomes unknown_error', () async {
+      final adapter = FakeAdapter(
+        (_) => ResponseBody.fromString(
+          body,
+          200,
+          headers: {
+            Headers.contentTypeHeader: [
+              name == 'HTML' ? 'text/html' : Headers.jsonContentType,
+            ],
+          },
+        ),
+      );
+
+      await expectLater(
+        clientWith(adapter).getMe(),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.code,
+            'code',
+            ApiException.unknownError,
+          ),
+        ),
+      );
+    });
+  }
 }
