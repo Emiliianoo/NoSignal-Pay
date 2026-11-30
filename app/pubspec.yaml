@@ -42,6 +42,7 @@ dependencies:
   flutter_secure_storage: ^11.2.0
   flutter_svg: ^2.4.0
   material_ui: ^1.11.1
+  qr_flutter: ^4.1.0
 
 dev_dependencies:
   flutter_test:

@@ -32,6 +32,13 @@ class FakeApiClient extends ApiClient {
   final List<Object> payResults = [];
   final List<String> paymentRequestIds = []; // ids asked to getPaymentRequest
   final List<String> payKeys = []; // idempotency keys sent to pay()
+  Object? createResult; // a PaymentRequest or an ApiException
+  int? createdAmountCents; // what the last createPaymentRequest call sent
+  String? createdDescription;
+  int createCalls = 0;
+
+  /// When set, getPaymentRequest waits for it (a slow poll).
+  Completer<void>? pollGate;
   int loginCalls = 0;
   String? registeredName; // what the last register call sent
 
@@ -73,8 +80,21 @@ class FakeApiClient extends ApiClient {
   Future<Wallet> getWallet() async => _resultOrThrow(walletResult);
 
   @override
+  Future<PaymentRequest> createPaymentRequest({
+    required int amountCents,
+    String? description,
+  }) async {
+    createCalls++;
+    createdAmountCents = amountCents;
+    createdDescription = description;
+    await gate?.future;
+    return _resultOrThrow(createResult);
+  }
+
+  @override
   Future<PaymentRequest> getPaymentRequest(String id) async {
     paymentRequestIds.add(id);
+    await pollGate?.future;
     return _resultOrThrow(paymentRequestResult);
   }
 

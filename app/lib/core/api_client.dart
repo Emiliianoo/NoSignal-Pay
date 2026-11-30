@@ -74,7 +74,20 @@ class ApiClient {
     return _send(() => _dio.get('/wallet'), Wallet.fromJson);
   }
 
-  // ---------- payments ----------
+  // ---------- payment requests and payments ----------
+
+  Future<PaymentRequest> createPaymentRequest({
+    required int amountCents,
+    String? description,
+  }) {
+    return _send(
+      () => _dio.post(
+        '/payment-requests',
+        data: {'amount_cents': amountCents, 'description': description},
+      ),
+      PaymentRequest.fromJson,
+    );
+  }
 
   Future<PaymentRequest> getPaymentRequest(String id) {
     return _send(

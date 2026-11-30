@@ -35,7 +35,7 @@ class _HomeScreenState extends State<HomeScreen> {
     Navigator.pushNamedAndRemoveUntil(context, Routes.login, (_) => false);
   }
 
-  // Temporary until the charge and top-up screens exist.
+  // Temporary until the top-up sheet exists.
   void _comingSoon() {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -92,7 +92,8 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 32),
               _BalanceCard(
-                onCharge: _comingSoon,
+                onCharge: () =>
+                    Navigator.pushNamed(context, Routes.chargeAmount),
                 onPay: () => Navigator.pushNamed(context, Routes.payScan),
                 onTopUp: _comingSoon,
               ),
