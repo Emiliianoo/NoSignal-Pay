@@ -4,13 +4,13 @@ from uuid import UUID
 
 from pydantic import EmailStr, Field
 
-from app.schemas.common import RequestModel, ResponseModel
+from app.schemas.common import NO_NULL_CHARACTER, RequestModel, ResponseModel
 
 
 class RegisterRequest(RequestModel):
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
-    display_name: str = Field(min_length=1, max_length=50)
+    display_name: str = Field(min_length=1, max_length=50, pattern=NO_NULL_CHARACTER)
 
 
 class LoginRequest(RequestModel):
