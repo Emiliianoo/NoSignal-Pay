@@ -11,6 +11,7 @@ import '../providers/wallet_provider.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/detail_card.dart';
 import '../widgets/primary_button.dart';
+import '../widgets/result_parts.dart';
 
 /// "Le pagaste $X a {nombre}", or "No pudimos confirmar tu pago" with a safe
 /// retry. Follows Result.dc.html.
@@ -72,10 +73,10 @@ class _Paid extends StatelessWidget {
       children: [
         const Align(
           alignment: Alignment.centerLeft,
-          child: _PopIn(child: _Circle(color: AppColors.accent, done: true)),
+          child: PopIn(child: ResultCircle.success()),
         ),
         const SizedBox(height: 32),
-        _RiseIn(
+        RiseIn(
           delay: const Duration(milliseconds: 150),
           child: Semantics(
             liveRegion: true,
@@ -86,7 +87,7 @@ class _Paid extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 32),
-        _RiseIn(
+        RiseIn(
           delay: const Duration(milliseconds: 250),
           child: DetailCard(
             rows: [
@@ -128,7 +129,7 @@ class _NotConfirmed extends StatelessWidget {
       children: [
         const Align(
           alignment: Alignment.centerLeft,
-          child: _Circle(color: AppColors.ink, done: false),
+          child: ResultCircle.problem(AppIcons.noSignal),
         ),
         const SizedBox(height: 32),
         Semantics(
@@ -163,105 +164,6 @@ class _NotConfirmed extends StatelessWidget {
           child: const Text('Volver al inicio'),
         ),
       ],
-    );
-  }
-}
-
-/// 88 circle: accent with a check (paid) or ink with no-signal (unknown).
-class _Circle extends StatelessWidget {
-  const _Circle({required this.color, required this.done});
-
-  final Color color;
-  final bool done;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 88,
-      height: 88,
-      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-      alignment: Alignment.center,
-      child: done
-          ? const AppIcon(
-              AppIcons.done,
-              size: 44,
-              color: Colors.white,
-              strokeWidth: 2.25,
-            )
-          : const AppIcon(AppIcons.noSignal, size: 44, color: Colors.white),
-    );
-  }
-}
-
-/// Scales in from 0.5 with a slight bounce (0.4 s). Off with reduced motion.
-class _PopIn extends StatelessWidget {
-  const _PopIn({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    if (MediaQuery.disableAnimationsOf(context)) return child;
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0.5, end: 1),
-      duration: const Duration(milliseconds: 400),
-      curve: Curves.easeOutBack,
-      builder: (context, scale, child) => Opacity(
-        opacity: ((scale - 0.5) * 2).clamp(0.0, 1.0),
-        child: Transform.scale(scale: scale, child: child),
-      ),
-      child: child,
-    );
-  }
-}
-
-/// Fades in while rising 12 px (0.35 s, after [delay]). Off with reduced motion.
-class _RiseIn extends StatefulWidget {
-  const _RiseIn({required this.child, required this.delay});
-
-  final Widget child;
-  final Duration delay;
-
-  @override
-  State<_RiseIn> createState() => _RiseInState();
-}
-
-class _RiseInState extends State<_RiseIn> with SingleTickerProviderStateMixin {
-  late final _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 350),
-  );
-
-  @override
-  void initState() {
-    super.initState();
-    Future.delayed(widget.delay, () {
-      if (mounted) _controller.forward();
-    });
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (MediaQuery.disableAnimationsOf(context)) return widget.child;
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, child) {
-        final t = Curves.easeOut.transform(_controller.value);
-        return Opacity(
-          opacity: t,
-          child: Transform.translate(
-            offset: Offset(0, 12 * (1 - t)),
-            child: child,
-          ),
-        );
-      },
-      child: widget.child,
     );
   }
 }

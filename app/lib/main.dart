@@ -10,6 +10,8 @@ import 'providers/auth_provider.dart';
 import 'providers/charge_provider.dart';
 import 'providers/payment_provider.dart';
 import 'providers/wallet_provider.dart';
+import 'screens/charge_amount_screen.dart';
+import 'screens/charge_qr_screen.dart';
 import 'screens/confirm_payment_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
@@ -80,6 +82,8 @@ class NoSignalApp extends StatelessWidget {
         Routes.login: (_) => const LoginScreen(),
         Routes.home: (_) => const HomeScreen(),
         Routes.register: (_) => const RegisterScreen(),
+        Routes.chargeAmount: (_) => const ChargeAmountScreen(),
+        Routes.chargeQr: (_) => const ChargeQrScreen(),
         Routes.payScan: (_) => const ScanScreen(),
         Routes.payConfirm: (_) => const ConfirmPaymentScreen(),
         Routes.payResult: (_) => const PaymentResultScreen(),

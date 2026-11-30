@@ -76,6 +76,23 @@ void main() {
     });
   });
 
+  testWidgets('the countdown uses the server duration, not the phone clock', (
+    _,
+  ) async {
+    // The phone is years off; only the time that passes matters.
+    var now = DateTime(2031);
+    charge = ChargeProvider(api: api, now: () => now);
+    expect(charge.remaining, Duration.zero);
+    await create();
+    expect(charge.remaining, const Duration(minutes: 10));
+
+    now = now.add(const Duration(seconds: 55));
+    expect(charge.remaining, const Duration(minutes: 9, seconds: 5));
+    now = now.add(const Duration(hours: 1));
+    expect(charge.remaining, Duration.zero);
+    charge.clear();
+  });
+
   group('polling', () {
     testWidgets('asks every 2 seconds while pending', (tester) async {
       await create();

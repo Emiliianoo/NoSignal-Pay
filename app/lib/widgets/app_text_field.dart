@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// A labeled text field: label above (14/500, 8 apart), a 52-high field and
@@ -17,6 +18,7 @@ class AppTextField extends StatelessWidget {
     this.autofillHints,
     this.obscureText = false,
     this.enabled = true,
+    this.maxLength,
     this.onChanged,
     this.onSubmitted,
   });
@@ -34,6 +36,10 @@ class AppTextField extends StatelessWidget {
   final Iterable<String>? autofillHints;
   final bool obscureText;
   final bool enabled;
+
+  /// Longest text allowed, in Unicode code points: the same way the API and
+  /// PostgreSQL count, so an emoji cannot pass here and fail there.
+  final int? maxLength;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
 
@@ -53,6 +59,13 @@ class AppTextField extends StatelessWidget {
           autofillHints: autofillHints,
           obscureText: obscureText,
           enabled: enabled,
+          inputFormatters: [
+            if (maxLength case final max?)
+              TextInputFormatter.withFunction(
+                (oldValue, newValue) =>
+                    newValue.text.runes.length <= max ? newValue : oldValue,
+              ),
+          ],
           onChanged: onChanged,
           onSubmitted: onSubmitted,
           autocorrect:

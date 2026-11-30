@@ -24,14 +24,20 @@ enum ChargeStatus {
 
 /// The payee's side of a QR payment: create the charge and wait for the money.
 class ChargeProvider extends ChangeNotifier {
-  ChargeProvider({required this._api});
+  ChargeProvider({required this._api, DateTime Function()? now})
+    : _now = now ?? DateTime.now;
+
+  /// Most that one charge can ask for: $10,000, the API's limit.
+  static const maxAmountCents = 1000000;
 
   static const pollInterval = Duration(seconds: 2);
 
   final ApiClient _api;
+  final DateTime Function() _now; // tests pass their own clock
 
   ChargeStatus _status = ChargeStatus.idle;
   PaymentRequest? _request;
+  DateTime? _receivedAt;
   String? _errorCode;
   Timer? _timer;
   bool _isPolling = false;
@@ -48,6 +54,19 @@ class ChargeProvider extends ChangeNotifier {
   /// The last failure. While [status] is waiting it means that the last check
   /// had no answer; the provider keeps trying and clears it when one arrives.
   String? get errorCode => _errorCode;
+
+  /// Time left before the charge expires, only to show it (the server decides).
+  ///
+  /// It counts the server's own duration from the moment the charge arrived,
+  /// so a phone with the wrong time still shows the right countdown.
+  Duration get remaining {
+    final request = _request;
+    final receivedAt = _receivedAt;
+    if (request == null || receivedAt == null) return Duration.zero;
+    final lifetime = request.expiresAt.difference(request.createdAt);
+    final left = lifetime - _now().difference(receivedAt);
+    return left.isNegative ? Duration.zero : left;
+  }
 
   /// Returns true when the charge exists and the QR can be shown.
   Future<bool> create({required int amountCents, String? description}) async {
@@ -66,6 +85,7 @@ class ChargeProvider extends ChangeNotifier {
       );
       if (generation != _generation) return false;
       _request = request;
+      _receivedAt = _now();
       _status = ChargeStatus.waiting;
       _timer = Timer.periodic(pollInterval, (_) => _poll(generation));
       notifyListeners();
