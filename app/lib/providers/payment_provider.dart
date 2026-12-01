@@ -49,6 +49,11 @@ class PaymentProvider extends ChangeNotifier {
   MoneyOperation? _result;
   String? _errorCode;
   String? _idempotencyKey;
+  bool _isOutcomeUnknown = false;
+
+  /// Changes on every [loadFromQr] and [clear]. A response that belongs to an older
+  /// number arrived too late (the user already left) and is ignored.
+  int _generation = 0;
 
   PaymentStatus get status => _status;
 
@@ -62,17 +67,16 @@ class PaymentProvider extends ChangeNotifier {
   /// The key sent with the payment. Exposed for tests.
   String? get idempotencyKey => _idempotencyKey;
 
-  /// True when the outcome of the last [confirm] is unknown (no response).
-  /// Retrying with the same key is safe in that case.
-  bool get canRetry =>
-      _status == PaymentStatus.error &&
-      (_errorCode == ApiException.networkError ||
-          _errorCode == ApiException.timeout);
+  /// True when the outcome of the last [confirm] is unknown: the payment may
+  /// have been made. Retrying with the same key is safe in that case.
+  bool get canRetry => _status == PaymentStatus.error && _isOutcomeUnknown;
 
   /// Validates the scanned or pasted text and loads the charge it points to.
   /// Returns true when the charge can be paid.
   Future<bool> loadFromQr(String rawText) async {
     if (_status == PaymentStatus.loadingPreview) return false;
+    final generation = ++_generation;
+    _isOutcomeUnknown = false;
 
     final id = parsePaymentRequestQr(rawText);
     if (id == null) {
@@ -87,6 +91,7 @@ class PaymentProvider extends ChangeNotifier {
 
     try {
       final request = await _api.getPaymentRequest(id);
+      if (generation != _generation) return false;
       // Check the status before showing the confirm screen; the server checks
       // again when paying, so this only saves the user a useless step.
       if (request.status == PaymentRequest.paid) {
@@ -103,6 +108,7 @@ class PaymentProvider extends ChangeNotifier {
       notifyListeners();
       return true;
     } on ApiException catch (error) {
+      if (generation != _generation) return false;
       _fail(error.code);
       return false;
     }
@@ -116,19 +122,25 @@ class PaymentProvider extends ChangeNotifier {
       return false;
     }
 
+    final generation = _generation;
     _status = PaymentStatus.paying;
+    _isOutcomeUnknown = false;
     _errorCode = null;
     notifyListeners();
 
     try {
-      _result = await _api.pay(
+      final result = await _api.pay(
         paymentRequestId: request.id,
         idempotencyKey: key,
       );
+      if (generation != _generation) return false;
+      _result = result;
       _status = PaymentStatus.success;
       notifyListeners();
       return true;
     } on ApiException catch (error) {
+      if (generation != _generation) return false;
+      _isOutcomeUnknown = error.isOutcomeUnknown;
       _fail(error.code); // the key is kept on purpose
       return false;
     }
@@ -136,11 +148,13 @@ class PaymentProvider extends ChangeNotifier {
 
   /// Leaves the flow: forgets the charge, the result and the key.
   void clear() {
+    _generation++;
     _status = PaymentStatus.idle;
     _request = null;
     _result = null;
     _errorCode = null;
     _idempotencyKey = null;
+    _isOutcomeUnknown = false;
     notifyListeners();
   }
 

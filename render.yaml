@@ -1,0 +1,29 @@
+# Render Blueprint: describes the hosted API and its database (https://render.com/docs/blueprint-spec).
+# Free plan: the API sleeps after 15 minutes idle and the database expires 30 days after creation.
+services:
+  - type: web
+    name: nosignal-pay-api
+    runtime: docker
+    plan: free
+    region: oregon
+    branch: develop
+    autoDeployTrigger: checksPass # deploy only when CI is green
+    rootDir: api
+    dockerCommand: sh start.sh
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: nosignal-pay-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true # random 256-bit value, created once by Render
+
+databases:
+  - name: nosignal-pay-db
+    plan: free
+    region: oregon
+    postgresMajorVersion: "17"
+    databaseName: nosignal_pay
+    user: nosignal
+    ipAllowList: [] # only reachable from Render's private network

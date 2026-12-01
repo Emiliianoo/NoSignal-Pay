@@ -74,7 +74,50 @@ class ApiClient {
     return _send(() => _dio.get('/wallet'), Wallet.fromJson);
   }
 
-  // ---------- payments ----------
+  /// Adds test money: 10000, 50000 or 100000 cents. Like [pay], the caller
+  /// keeps [idempotencyKey] and sends the same one on every retry.
+  Future<MoneyOperation> topUp({
+    required int amountCents,
+    required String idempotencyKey,
+  }) {
+    return _send(
+      () => _dio.post(
+        '/wallet/top-ups',
+        data: {'amount_cents': amountCents},
+        options: Options(headers: {'Idempotency-Key': idempotencyKey}),
+      ),
+      MoneyOperation.fromJson,
+    );
+  }
+
+  // ---------- history ----------
+
+  /// One page of movements, newest first. Pass the previous page's
+  /// [TransactionPage.nextCursor] as [cursor] to get the next one.
+  Future<TransactionPage> getTransactions({int limit = 20, String? cursor}) {
+    return _send(
+      () => _dio.get(
+        '/transactions',
+        queryParameters: {'limit': limit, 'cursor': ?cursor},
+      ),
+      TransactionPage.fromJson,
+    );
+  }
+
+  // ---------- payment requests and payments ----------
+
+  Future<PaymentRequest> createPaymentRequest({
+    required int amountCents,
+    String? description,
+  }) {
+    return _send(
+      () => _dio.post(
+        '/payment-requests',
+        data: {'amount_cents': amountCents, 'description': description},
+      ),
+      PaymentRequest.fromJson,
+    );
+  }
 
   Future<PaymentRequest> getPaymentRequest(String id) {
     return _send(
@@ -112,6 +155,12 @@ class ApiClient {
       return parse(response.data as Map<String, dynamic>);
     } on DioException catch (error) {
       throw toApiException(error);
+    } on TypeError {
+      // A 2xx that is not our JSON, for example the sign-in page of a public
+      // Wi-Fi. Without this the provider would keep loading forever.
+      throw _unexpected(200);
+    } on FormatException {
+      throw _unexpected(200); // a date that is not a date
     }
   }
 
@@ -126,15 +175,16 @@ class ApiClient {
     handler.next(options);
   }
 
-  void _detectUnauthorized(
+  Future<void> _detectUnauthorized(
     DioException error,
     ErrorInterceptorHandler handler,
-  ) {
+  ) async {
     // Only requests that carried a token: a wrong password on login is also a
     // 401, but it must not sign anybody out.
-    final sentToken = error.requestOptions.headers.containsKey('Authorization');
-    if (error.response?.statusCode == 401 && sentToken) {
-      onUnauthorized?.call();
+    final sent = error.requestOptions.headers['Authorization'];
+    if (error.response?.statusCode == 401 && sent != null) {
+      // A late 401 of a previous session must not end the current one.
+      if (sent == 'Bearer ${await _readToken()}') onUnauthorized?.call();
     }
     handler.next(error);
   }
@@ -167,10 +217,12 @@ class ApiClient {
         message: body['message'] as String? ?? '',
       );
     }
-    return ApiException(
-      statusCode: response.statusCode,
-      code: ApiException.unknownError,
-      message: 'Unexpected response from the server.',
-    );
+    return _unexpected(response.statusCode);
   }
+
+  static ApiException _unexpected(int? statusCode) => ApiException(
+    statusCode: statusCode,
+    code: ApiException.unknownError,
+    message: 'Unexpected response from the server.',
+  );
 }

@@ -7,15 +7,21 @@ import 'core/routes.dart';
 import 'core/theme.dart';
 import 'core/token_storage.dart';
 import 'providers/auth_provider.dart';
+import 'providers/charge_provider.dart';
 import 'providers/payment_provider.dart';
+import 'providers/transactions_provider.dart';
 import 'providers/wallet_provider.dart';
+import 'screens/charge_amount_screen.dart';
+import 'screens/charge_qr_screen.dart';
 import 'screens/confirm_payment_screen.dart';
+import 'screens/history_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/payment_result_screen.dart';
 import 'screens/register_screen.dart';
 import 'screens/scan_screen.dart';
 import 'screens/splash_screen.dart';
+import 'widgets/session_guard.dart';
 
 /// Set with `flutter run --dart-define=API_BASE_URL=<url>`.
 /// The default works on the iPhone simulator. Use `http://10.0.2.2:8000` on
@@ -29,14 +35,19 @@ void main() {
   final tokenStorage = TokenStorage();
   final api = ApiClient(baseUrl: apiBaseUrl, readToken: tokenStorage.read);
   final wallet = WalletProvider(api: api);
+  final charge = ChargeProvider(api: api);
   final payment = PaymentProvider(api: api);
+  final transactions = TransactionsProvider(api: api);
   final auth = AuthProvider(
     api: api,
     tokenStorage: tokenStorage,
-    // The next user must not see this balance or a half-finished payment.
+    // The next user must not see this balance, charge, half-finished payment
+    // or movements.
     onSignedOut: () {
       wallet.clear();
+      charge.clear();
       payment.clear();
+      transactions.clear();
     },
   );
 
@@ -48,12 +59,19 @@ void main() {
       providers: [
         ChangeNotifierProvider.value(value: auth),
         ChangeNotifierProvider.value(value: wallet),
+        ChangeNotifierProvider.value(value: charge),
         ChangeNotifierProvider.value(value: payment),
+        ChangeNotifierProvider.value(value: transactions),
       ],
-      child: const NoSignalApp(),
+      child: SessionGuard(
+        navigatorKey: _navigatorKey,
+        child: const NoSignalApp(),
+      ),
     ),
   );
 }
+
+final _navigatorKey = GlobalKey<NavigatorState>();
 
 class NoSignalApp extends StatelessWidget {
   const NoSignalApp({super.key});
@@ -61,6 +79,7 @@ class NoSignalApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: _navigatorKey,
       title: 'NoSignal',
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
@@ -76,9 +95,12 @@ class NoSignalApp extends StatelessWidget {
         Routes.login: (_) => const LoginScreen(),
         Routes.home: (_) => const HomeScreen(),
         Routes.register: (_) => const RegisterScreen(),
+        Routes.chargeAmount: (_) => const ChargeAmountScreen(),
+        Routes.chargeQr: (_) => const ChargeQrScreen(),
         Routes.payScan: (_) => const ScanScreen(),
         Routes.payConfirm: (_) => const ConfirmPaymentScreen(),
         Routes.payResult: (_) => const PaymentResultScreen(),
+        Routes.history: (_) => const HistoryScreen(),
       },
     );
   }

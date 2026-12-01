@@ -13,6 +13,12 @@ abstract final class AppColors {
   static const fieldBorder = Color(0xFF8A93A1);
   static const divider = Color(0xFFE3E6EB);
   static const chip = Color(0xFFEEF0F3);
+
+  /// Bottom sheet handle and the border of an option that is not selected.
+  static const handle = Color(0xFFC5CAD3);
+
+  /// Dims the screen behind a bottom sheet.
+  static const scrim = Color(0x8F0D1117); // ink at 56 %
   static const accent = Color(0xFF0A7D4B);
   static const accentPressed = Color(0xFF075C37);
   static const accentSoft = Color(0xFFE6F4EC);

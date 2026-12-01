@@ -87,6 +87,27 @@ def test_register_short_password_is_validation_error(client: TestClient) -> None
     assert error["details"]["errors"][0]["field"] == "password"
 
 
+def test_register_rejects_the_null_character_in_display_name(client: TestClient) -> None:
+    response = register(client, display_name="A\x00na")
+
+    assert response.status_code == 422
+    assert error_code(response) == "validation_error"
+
+
+def test_register_rejects_a_blank_display_name(client: TestClient) -> None:
+    response = register(client, display_name="   ")
+
+    assert response.status_code == 422
+    assert error_code(response) == "validation_error"
+
+
+def test_register_removes_spaces_around_display_name(client: TestClient) -> None:
+    response = register(client, display_name="  " + "a" * 50 + "  ")
+
+    assert response.status_code == 201
+    assert response.json()["user"]["display_name"] == "a" * 50
+
+
 def test_register_rejects_unknown_fields(client: TestClient) -> None:
     response = client.post(REGISTER, json={**ANA, "is_admin": True})
 

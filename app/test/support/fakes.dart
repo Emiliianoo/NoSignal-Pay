@@ -32,6 +32,32 @@ class FakeApiClient extends ApiClient {
   final List<Object> payResults = [];
   final List<String> paymentRequestIds = []; // ids asked to getPaymentRequest
   final List<String> payKeys = []; // idempotency keys sent to pay()
+  Object? createResult; // a PaymentRequest or an ApiException
+  int? createdAmountCents; // what the last createPaymentRequest call sent
+  String? createdDescription;
+  int createCalls = 0;
+
+  /// Each call to topUp() takes the next item: a MoneyOperation or an ApiException.
+  final List<Object> topUpResults = [];
+  final List<String> topUpKeys = []; // idempotency keys sent to topUp()
+  final List<int> topUpAmounts = []; // amounts sent to topUp()
+
+  /// When set, topUp waits for it.
+  Completer<void>? topUpGate;
+
+  /// What getTransactions answers for each cursor (null = first page): a
+  /// TransactionPage or an ApiException. A missing cursor gets an empty page.
+  final Map<String?, Object> transactionPages = {};
+  final List<String?> transactionCursors = []; // cursors asked, in order
+
+  /// When set, getTransactions waits for it.
+  Completer<void>? transactionsGate;
+
+  /// When set, getWallet waits for it.
+  Completer<void>? walletGate;
+
+  /// When set, getPaymentRequest waits for it (a slow poll).
+  Completer<void>? pollGate;
   int loginCalls = 0;
   String? registeredName; // what the last register call sent
 
@@ -70,11 +96,53 @@ class FakeApiClient extends ApiClient {
   }
 
   @override
-  Future<Wallet> getWallet() async => _resultOrThrow(walletResult);
+  Future<Wallet> getWallet() async {
+    final result = walletResult; // decided when asked, even if it arrives late
+    await walletGate?.future;
+    return _resultOrThrow(result);
+  }
+
+  @override
+  Future<MoneyOperation> topUp({
+    required int amountCents,
+    required String idempotencyKey,
+  }) async {
+    topUpAmounts.add(amountCents);
+    topUpKeys.add(idempotencyKey);
+    final result = topUpResults.removeAt(0);
+    await topUpGate?.future;
+    return _resultOrThrow(result);
+  }
+
+  @override
+  Future<TransactionPage> getTransactions({
+    int limit = 20,
+    String? cursor,
+  }) async {
+    transactionCursors.add(cursor);
+    final result =
+        transactionPages[cursor] ??
+        const TransactionPage(items: [], nextCursor: null);
+    await transactionsGate?.future;
+    return _resultOrThrow(result);
+  }
+
+  @override
+  Future<PaymentRequest> createPaymentRequest({
+    required int amountCents,
+    String? description,
+  }) async {
+    createCalls++;
+    createdAmountCents = amountCents;
+    createdDescription = description;
+    await gate?.future;
+    return _resultOrThrow(createResult);
+  }
 
   @override
   Future<PaymentRequest> getPaymentRequest(String id) async {
     paymentRequestIds.add(id);
+    await pollGate?.future;
     return _resultOrThrow(paymentRequestResult);
   }
 
@@ -117,6 +185,44 @@ PaymentRequest chargeWith({
   expiresAt: DateTime.utc(2026, 11, 13, 20, 37),
   createdAt: DateTime.utc(2026, 11, 13, 20, 27),
   qrPayload: qrText,
+);
+
+/// A movement for history tests. [id] also makes rows easy to tell apart.
+TransactionItem movement(
+  String id, {
+  String type = 'payment',
+  String direction = 'out',
+  int amountCents = 12000,
+  String? counterpartyName = 'Luis Méndez',
+  String? description,
+  DateTime? createdAt,
+}) => TransactionItem(
+  id: id,
+  type: type,
+  direction: direction,
+  amountCents: amountCents,
+  counterpartyName: type == 'top_up' ? null : counterpartyName,
+  description: description,
+  createdAt: createdAt ?? DateTime.now(),
+);
+
+TransactionPage pageOf(List<TransactionItem> items, {String? nextCursor}) =>
+    TransactionPage(items: items, nextCursor: nextCursor);
+
+MoneyOperation toppedUpWith({
+  int amountCents = 50000,
+  int balanceCents = 213000,
+}) => MoneyOperation(
+  transaction: TransactionItem(
+    id: 'c3f9a2b1-2222-4a9d-b3e5-1f7a9c0d2e46',
+    type: 'top_up',
+    direction: 'in',
+    amountCents: amountCents,
+    counterpartyName: null,
+    description: null,
+    createdAt: DateTime.utc(2026, 11, 13, 20, 30),
+  ),
+  balanceCents: balanceCents,
 );
 
 MoneyOperation paidWith({int amountCents = 8550, int balanceCents = 154450}) =>
